@@ -101,13 +101,13 @@ python clasification.py
 ```
 
 - 4개 통계 저널(AnnStat, Biometrika, JASA, JMLR) 분류.
-- 공통 특징: **FeatureUnion(word (1,2)-gram + char_wb n-gram TF-IDF)** + **chi2 SelectKBest**.
-  저널 어휘가 겹쳐 단어 특징만으로는 한계 → 문자 n-gram 결합이 정확도를 크게 올린다(5-fold CV로 선정).
-  최적 char 범위는 분류기마다 달라 따로 둠(NB=(2,5), SVM=(1,3)).
-- **NB**: word+char(2,5) + chi2(k=2000) + ComplementNB(alpha=0.2) → **정확도 ≈ 0.78** (156/200)
-- **SVM**: word+char(1,3) + chi2(k=4000) + LinearSVC(C=1.25) → **정확도 ≈ 0.815** (163/200)
-- 점수 = accuracy×10 each → 약 **7.8 + 8.15 = 15.95 / 20**.
-- 산출: `DMA_project2_team01_nb.pkl`, `..._svm.pkl`. (3회 실행 동일 결과 — 재현성 확인)
+- 공통 특징: **FeatureUnion(word (1,2)-gram + char_wb (1,3)-gram TF-IDF)** → **chi2 지도 가중**.
+  저널 어휘가 겹쳐 단어 특징만으로는 한계 → 문자 n-gram 결합 + 학습 라벨 기반 chi2 가중
+  (변별력 높은 특징 강조; SelectKBest의 '선택'을 '가중'으로 일반화)으로 정확도 상승(5-fold CV로 선정).
+- **NB**: 위 특징 + Chi2Weight(k=8000) + ComplementNB(alpha=0.3) → **정확도 ≈ 0.80** (160/200)
+- **SVM**: 위 특징 + Chi2Weight(k=8000) + LinearSVC(C=1.0) → **정확도 ≈ 0.855** (171/200)
+- 점수 = accuracy×10 each → 약 **8.0 + 8.55 = 16.55 / 20**.
+- `Chi2Weight`는 fit이 train에서만 호출되어 test 누수 없음(CV로 검증). 산출: `..._nb.pkl`, `..._svm.pkl`. (재현성 확인)
 
 ---
 

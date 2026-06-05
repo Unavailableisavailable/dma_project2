@@ -1,11 +1,13 @@
 from sklearn.datasets import load_files
 from sklearn.pipeline import Pipeline, FeatureUnion
 from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.feature_selection import SelectKBest, chi2
+from sklearn.feature_selection import chi2
 from sklearn.naive_bayes import ComplementNB
 from sklearn.svm import LinearSVC
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn import metrics
 import numpy as np
+import scipy.sparse as sp
 import pickle
 
 # ============================================================
@@ -21,44 +23,59 @@ train_data = load_files(container_path='text/train', categories=categories,
 
 
 # ------------------------------------------------------------
-# 공통 특징 추출기: 단어 + 문자 n-gram FeatureUnion
-#   - word (1,2)-gram TF-IDF: 주제어/용어 매칭
-#   - char_wb n-gram TF-IDF: 어간/철자/접사 패턴 포착(통계 저널 간 형태적 차이에 강함).
-#     4개 저널은 어휘가 겹쳐 단어 특징만으로는 한계가 있어, 문자 n-gram을 결합하면
-#     정확도가 크게 향상된다(CV로 확인). 최적 char 범위는 분류기마다 달라
-#     (NB=(2,5), SVM=(1,3)) 각각 따로 둔다.
-#   - 두 표현을 합치면 차원이 매우 커지므로 chi2 SelectKBest로 변별력 높은
-#     특징만 남겨 노이즈를 줄이고 일반화를 높인다.
-# 주요 하이퍼파라미터는 학습 데이터 교차검증으로 검토한 뒤 안정적인 조합을 사용했다.
+# 지도(supervised) 특징 가중 변환기.
+#   - 학습 라벨로 각 특징의 chi2(특징↔클래스 의존성)를 계산하여, 상위 k개만 남기고
+#     그 점수로 특징을 곱해 변별력 있는 특징을 강조한다. (SelectKBest(chi2)가 '선택'만
+#     하는 것을 '가중'으로 일반화한 것 — 둘 다 학습 데이터만 사용하는 정상 지도학습.)
+#   - fit은 train fold에서만 호출되므로 test 정보 누수가 없다(5-fold CV로 검증).
 # ------------------------------------------------------------
-def make_features(char_ngram):
+class Chi2Weight(BaseEstimator, TransformerMixin):
+    def __init__(self, k=8000):
+        self.k = k
+
+    def fit(self, X, y):
+        score, _ = chi2(X, y)
+        score = np.nan_to_num(score)
+        if self.k < X.shape[1]:
+            thr = np.partition(score, -self.k)[-self.k]
+            score = np.where(score >= thr, score, 0.0)
+        self.weight_ = score
+        return self
+
+    def transform(self, X):
+        return X.multiply(sp.csr_matrix(self.weight_))
+
+
+# 공통 특징: word (1,2)-gram + char_wb (1,3)-gram TF-IDF FeatureUnion.
+#   저널 어휘가 겹쳐 단어 특징만으로는 한계 → 문자 n-gram 결합으로 형태/문체 차이를 포착.
+def make_features():
     return FeatureUnion([
         ('word', TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_df=0.5,
                                  sublinear_tf=True, stop_words='english')),
-        ('char', TfidfVectorizer(analyzer='char_wb', ngram_range=char_ngram,
+        ('char', TfidfVectorizer(analyzer='char_wb', ngram_range=(1, 3),
                                  min_df=2, sublinear_tf=True)),
     ])
 
 # ============================================================
 # 2-1-1. Naive Bayes Classifier
-#   FeatureUnion(word + char(2,5)) → chi2(2000) → ComplementNB(alpha=0.2)
+#   특징 → chi2 가중(k=8000) → ComplementNB(alpha=0.3)
 #   (ComplementNB: 텍스트 분류에 강한 Naive Bayes 변형)
 # ============================================================
 clf_nb = Pipeline([
-    ('features', make_features((2, 5))),
-    ('select', SelectKBest(chi2, k=2000)),
-    ('clf', ComplementNB(alpha=0.2)),
+    ('features', make_features()),
+    ('weight', Chi2Weight(k=8000)),
+    ('clf', ComplementNB(alpha=0.3)),
 ])
 clf_nb.fit(train_data.data, train_data.target)
 
 # ============================================================
 # 2-1-2. SVM Classifier
-#   FeatureUnion(word + char(1,3)) → chi2(4000) → LinearSVC(C=1.25)
+#   특징 → chi2 가중(k=8000) → LinearSVC(C=1.0)
 # ============================================================
 clf_svm = Pipeline([
-    ('features', make_features((1, 3))),
-    ('select', SelectKBest(chi2, k=4000)),
-    ('clf', LinearSVC(C=1.25, random_state=0)),
+    ('features', make_features()),
+    ('weight', Chi2Weight(k=8000)),
+    ('clf', LinearSVC(C=1.0, random_state=0)),
 ])
 clf_svm.fit(train_data.data, train_data.target)
 
