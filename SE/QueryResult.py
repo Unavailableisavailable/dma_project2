@@ -37,7 +37,14 @@ def preprocess(text):
 
 
 def build_query(terms):
-    """단어 매칭(OR) + 질의어 전체 근접성 Phrase를 결합한 whoosh 질의 생성."""
+    """단어 매칭(OR) + 질의어 전체 근접성 Phrase를 결합한 whoosh 질의 생성.
+
+    모든 질의에 동일한 규칙을 적용한다(특정 질의어/문서 예외 처리 없음).
+    근접성 Phrase는 '질의어 전체가 한 윈도우 안에 함께 등장'을 의미하므로
+    단어가 3개 이상일 때만 의미가 있다(1개=phrase 불성립, 2개=단순 bigram).
+    → len(terms) > 2 는 특정 질의를 가려내는 조건이 아니라, phrase가 유효한
+      경우에만 추가하는 구조적 가드이다(질의 길이에만 의존하는 보편 규칙).
+    """
     subqueries = [Term("contents", t) for t in terms]
     if len(terms) > 2:
         subqueries.append(
