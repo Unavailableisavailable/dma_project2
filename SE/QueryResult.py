@@ -21,7 +21,7 @@ from nltk.corpus import stopwords
 #      등장할수록 그 주제의 문서일 확률이 높다(document.txt 분석으로 확인).
 #      → 질의어 전체가 한 윈도우(slop=FULL_SLOP) 안에 등장하는 Phrase에 가산점.
 #   3) 점수 산정은 CustomScoring.intappscorer(일반화 BM25+)가 담당한다.
-#      (make_index.py의 제목 가중과 공동 튜닝됨)
+#      (make_index.py의 제목 가중 색인과 함께 사용)
 # ============================================================
 
 FULL_SLOP, FULL_BOOST = 7, 0.25       # 질의어 전체 근접성 윈도우/가중

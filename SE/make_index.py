@@ -17,7 +17,7 @@ from whoosh.analysis import SpaceSeparatedTokenizer
 from nltk.stem import SnowballStemmer
 from nltk.corpus import stopwords
 
-TITLE_BOOST = 13                       # 제목 토큰 반복 횟수 (커스텀 scorer와 공동 튜닝됨)
+TITLE_BOOST = 13                       # 제목 토큰 반복 횟수 (문서 구조 기반 고정 가중)
 
 # 불용어 = 표준 영어 불용어 + 도메인 편재어.
 # DOMAIN_STOP은 document.txt 전체의 문서빈도(DF)가 가장 높은 상위 용어들로,

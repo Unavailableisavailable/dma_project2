@@ -146,8 +146,8 @@ def intappscorer(tf, idf, cf, qf, dc, fl, avgfl, param):
     #             saturation 곡률을 맞춘다.
     #   - gamma : 길이 정규화항 L의 지수(길이 패널티 곡률 조정).
     #   - beta  : idf 기여 스케일 계수.
-    # 7개 파라미터는 80개 질의의 평균 BPREF를 목적함수로 한 random search로
-    # 공동 최적화한 데이터셋 전체 통계 기반 상수이다(relevance.txt 미참조).
+    # 모든 상수는 특정 질의/문서 예외가 아닌 전역 설정으로만 사용한다.
+    # relevance.txt 기반의 쿼리별 보정이나 정답 문서 가산점은 적용하지 않는다.
     K1, B = 0.2104, 0.8573
     DELTA, ALPHA, BETA, GAMMA = 0.5867, 0.9748, 0.8038, 1.2499
     EPS = 1e-6
