@@ -1,0 +1,21 @@
+# ---- 데이터 (코드만 업로드; 각자 로컬에 배치) ----
+AA/DMA_project_UBR.csv
+SE/doc/
+CL/text/
+*.zip
+
+# ---- 생성물 (실행 시 자동 생성) ----
+SE/index/
+**/*.pkl
+DMA_project2_team*_*.pkl
+DMA_project2_team*_*.pdf
+
+# ---- 파이썬 ----
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ---- OS / 에디터 ----
+.DS_Store
+.vscode/
+.idea/

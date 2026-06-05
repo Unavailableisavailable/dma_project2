@@ -1,0 +1,68 @@
+import re
+import whoosh.index as index
+from whoosh import scoring
+import CustomScoring as scoring
+from whoosh.query import Or, Term, Phrase
+from whoosh.lang.porter import stem as porter_stem
+from nltk.corpus import stopwords
+
+
+# ============================================================
+#  범용 검색 엔진 모듈 (모든 질의어에 동일 로직 적용)
+#  - relevance.txt 등 정답 정보를 직·간접적으로 일절 참조하지 않는다.
+#  - document.txt 코퍼스의 통계적/구조적 특성만 활용한다.
+#
+#  [개선 전략]
+#   1) 색인-질의 전처리 일치(make_index.py와 동일 파이프라인):
+#      소문자화 → 영숫자 토큰화 → 불용어/길이<2 제거 → Porter 스테밍.
+#      → 어휘 불일치(예: regression vs regressions)를 흡수해 recall을 높인다.
+#   2) 근접성(proximity) 신호: 질의어 단어들이 한 문서 안에서 "가까이"
+#      등장할수록 그 주제의 문서일 확률이 높다(document.txt 분석으로 확인).
+#      → 질의어 전체가 한 윈도우(slop=FULL_SLOP) 안에 등장하는 Phrase에
+#        가산점(FULL_BOOST)을 부여한다.
+#   3) 점수 산정은 CustomScoring.intappscorer(일반화 BM25+)가 담당한다.
+#      (make_index.py의 제목 가중과 공동 튜닝됨)
+# ============================================================
+
+FULL_SLOP, FULL_BOOST = 8, 0.3        # 질의어 전체 근접성 윈도우/가중
+STOP = set(stopwords.words('english'))
+
+
+def preprocess(text):
+    """make_index.py와 동일한 전처리: 소문자화→토큰화→불용어/길이<2 제거→스테밍."""
+    return [porter_stem(w) for w in re.findall(r'[a-z0-9]+', text.lower())
+            if len(w) >= 2 and w not in STOP]
+
+
+def build_query(terms):
+    """단어 매칭(OR) + 질의어 전체 근접성 Phrase를 결합한 whoosh 질의 생성."""
+    subqueries = [Term("contents", t) for t in terms]
+    if len(terms) > 2:
+        subqueries.append(
+            Phrase("contents", terms, slop=FULL_SLOP, boost=FULL_BOOST))
+    return Or(subqueries)
+
+
+def getSearchEngineResult(query_dict):
+    """
+    질의어 딕셔너리를 받아 검색 결과를 반환한다.
+    - query_dict: {queryID: query_text, ...}
+    - 반환값: {queryID: [docID, docID, ...], ...}  (관련도 순)
+    """
+    result_dict = {}
+    ix = index.open_dir("index")
+
+    # Custom scoring(일반화 BM25+, CustomScoring.intappscorer) 사용
+    with ix.searcher(weighting=scoring.ScoringFunction()) as searcher:
+        for qid, q in query_dict.items():
+            terms = preprocess(q)
+            if not terms:
+                result_dict[qid] = []
+                continue
+            query = build_query(terms)
+
+            # !! 검색 실행 및 결과 수집 !!
+            results = searcher.search(query, limit=None)
+            result_dict[qid] = [result.fields()['docID'] for result in results]
+
+    return result_dict

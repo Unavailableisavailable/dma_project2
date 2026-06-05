@@ -1,0 +1,8 @@
+# DMA Project #2 dependencies
+# 설치: pip install -r requirements.txt
+pandas
+numpy
+scikit-learn
+mlxtend
+nltk
+Whoosh==2.7.4
