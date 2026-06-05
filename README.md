@@ -62,22 +62,26 @@ python make_index.py     # 색인 생성 (index/ 폴더)
 python evaluate.py       # 평균 BPREF 출력
 ```
 
-**현재 성능: 평균 BPREF = 0.30000** (기본 제공 baseline 0.24972).
-점수 = (BPREF − 0.24972) × 300, 최대 30점 → **약 15.1점**.
+**현재 성능: 평균 BPREF = 0.30472** (기본 제공 baseline 0.24972).
+점수 = (BPREF − 0.24972) × 300, 최대 30점 → **약 16.5점**.
 
-### 세 가지 개선 (모두 범용·규정 준수, `relevance.txt` 미참조)
+### 네 가지 개선 (모두 범용·규정 준수, `relevance.txt` 미참조)
 
 1. **색인–질의 전처리 일치** (`make_index.py` + `QueryResult.py`)
-   소문자화 → 영숫자 토큰화 → 불용어/길이<2 제거 → **Porter 스테밍**.
+   소문자화 → 영숫자 토큰화 → (표준+도메인)불용어/길이<2 제거 → **Snowball 스테밍**.
    색인과 질의의 term 공간을 일치시켜 어휘 불일치(regression/regressions 등) 해소.
+   `DOMAIN_STOP = {use, data, model}` — 코퍼스 문서빈도 최상위 편재어(변별력 없음)를
+   추가 제거(document.txt 용어 분포 분석 기반, 허용).
 
 2. **제목 가중 색인** (`make_index.py`, `TITLE_BOOST = 13`)
    문서 구조 `docID\n제목\n본문...` 에서 제목 토큰을 본문 앞에 13회 반복 삽입 →
    제목 용어 TF 증폭(단일 contents 필드 유지). document.txt 구조 분석 기반(허용).
 
-3. **일반화 BM25+ scorer** (`CustomScoring.py`의 `intappscorer`) + **근접성**(`QueryResult.py`)
-   - BM25+ 에 δ(하한 보정)·α(tf 지수)·β(idf 계수)·γ(길이항 지수)를 추가한 7-파라미터 모델.
-   - 질의어 전체가 한 윈도우(slop=8) 안에 등장하는 문서에 가산점(boost=0.3).
+3. **일반화 BM25+ scorer** (`CustomScoring.py`의 `intappscorer`)
+   BM25+ 에 δ(하한 보정)·α(tf 지수)·β(idf 계수)·γ(길이항 지수)를 추가한 7-파라미터 모델.
+
+4. **근접성 신호** (`QueryResult.py`)
+   질의어 전체가 한 윈도우(slop=7) 안에 등장하는 문서에 가산점(boost=0.25).
 
 > **규정 준수**: 세 모듈 어디에서도 `relevance.txt` 를 읽거나 정답 ID를 사용하지 않습니다.
 > 파라미터는 모든 질의에 동일 적용되는 데이터셋 전체 통계 기반 상수이며, 성능 측정은

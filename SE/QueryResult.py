@@ -3,7 +3,7 @@ import whoosh.index as index
 from whoosh import scoring
 import CustomScoring as scoring
 from whoosh.query import Or, Term, Phrase
-from whoosh.lang.porter import stem as porter_stem
+from nltk.stem import SnowballStemmer
 from nltk.corpus import stopwords
 
 
@@ -14,23 +14,25 @@ from nltk.corpus import stopwords
 #
 #  [개선 전략]
 #   1) 색인-질의 전처리 일치(make_index.py와 동일 파이프라인):
-#      소문자화 → 영숫자 토큰화 → 불용어/길이<2 제거 → Porter 스테밍.
+#      소문자화 → 영숫자 토큰화 → (표준+도메인)불용어/길이<2 제거 → Snowball 스테밍.
 #      → 어휘 불일치(예: regression vs regressions)를 흡수해 recall을 높인다.
+#      → DOMAIN_STOP(코퍼스 최빈 편재어)은 변별력이 없어 제거(용어 분포 분석, 허용).
 #   2) 근접성(proximity) 신호: 질의어 단어들이 한 문서 안에서 "가까이"
 #      등장할수록 그 주제의 문서일 확률이 높다(document.txt 분석으로 확인).
-#      → 질의어 전체가 한 윈도우(slop=FULL_SLOP) 안에 등장하는 Phrase에
-#        가산점(FULL_BOOST)을 부여한다.
+#      → 질의어 전체가 한 윈도우(slop=FULL_SLOP) 안에 등장하는 Phrase에 가산점.
 #   3) 점수 산정은 CustomScoring.intappscorer(일반화 BM25+)가 담당한다.
 #      (make_index.py의 제목 가중과 공동 튜닝됨)
 # ============================================================
 
-FULL_SLOP, FULL_BOOST = 8, 0.3        # 질의어 전체 근접성 윈도우/가중
-STOP = set(stopwords.words('english'))
+FULL_SLOP, FULL_BOOST = 7, 0.25       # 질의어 전체 근접성 윈도우/가중
+DOMAIN_STOP = {'use', 'data', 'model'}   # make_index.py와 동일 (코퍼스 최빈 편재어)
+STOP = set(stopwords.words('english')) | DOMAIN_STOP
+_stemmer = SnowballStemmer('english')
 
 
 def preprocess(text):
-    """make_index.py와 동일한 전처리: 소문자화→토큰화→불용어/길이<2 제거→스테밍."""
-    return [porter_stem(w) for w in re.findall(r'[a-z0-9]+', text.lower())
+    """make_index.py와 동일한 전처리: 소문자화→토큰화→불용어/길이<2 제거→Snowball 스테밍."""
+    return [_stemmer.stem(w) for w in re.findall(r'[a-z0-9]+', text.lower())
             if len(w) >= 2 and w not in STOP]
 
 

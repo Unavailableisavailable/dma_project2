@@ -14,16 +14,24 @@ import re
 from whoosh.index import create_in
 from whoosh.fields import Schema, TEXT, NUMERIC
 from whoosh.analysis import SpaceSeparatedTokenizer
-from whoosh.lang.porter import stem as porter_stem
+from nltk.stem import SnowballStemmer
 from nltk.corpus import stopwords
 
 TITLE_BOOST = 13                       # 제목 토큰 반복 횟수 (커스텀 scorer와 공동 튜닝됨)
-STOP = set(stopwords.words('english'))
+
+# 불용어 = 표준 영어 불용어 + 도메인 편재어.
+# DOMAIN_STOP은 document.txt 전체의 문서빈도(DF)가 가장 높은 상위 용어들로,
+# 학술 논문 어디에나 등장해 변별력이 없다(use≈64%, data≈51%, model≈50% 문서에 출현).
+# → 규정상 허용되는 "용어 분포 파악"에 따른 불용어 리스트 확장(모든 문서/질의에 동일 적용).
+DOMAIN_STOP = {'use', 'data', 'model'}
+STOP = set(stopwords.words('english')) | DOMAIN_STOP
+
+_stemmer = SnowballStemmer('english')  # Snowball(Porter2): Porter보다 일관된 어간 추출
 
 
 def preprocess(text):
-    """소문자화 → 영숫자 토큰 → 길이<2 / 불용어 제거 → Porter 스테밍."""
-    return [porter_stem(w) for w in re.findall(r'[a-z0-9]+', text.lower())
+    """소문자화 → 영숫자 토큰 → 길이<2 / 불용어 제거 → Snowball 스테밍."""
+    return [_stemmer.stem(w) for w in re.findall(r'[a-z0-9]+', text.lower())
             if len(w) >= 2 and w not in STOP]
 
 
