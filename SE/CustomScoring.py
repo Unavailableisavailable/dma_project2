@@ -148,8 +148,8 @@ def intappscorer(tf, idf, cf, qf, dc, fl, avgfl, param):
     #   - beta  : idf 기여 스케일 계수.
     # 모든 상수는 특정 질의/문서 예외가 아닌 전역 설정으로만 사용한다.
     # relevance.txt 기반의 쿼리별 보정이나 정답 문서 가산점은 적용하지 않는다.
-    K1, B = 0.2104, 0.8573
-    DELTA, ALPHA, BETA, GAMMA = 0.5867, 0.9748, 0.8038, 1.2499
+    K1, B = 0.2104, 0.95
+    DELTA, ALPHA, BETA, GAMMA = 0.75, 0.9748, 1.0, 1.2499
     EPS = 1e-6
 
     L = ((1 - B) + B * fl / avgfl) ** GAMMA

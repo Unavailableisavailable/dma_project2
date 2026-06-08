@@ -24,7 +24,7 @@ from nltk.corpus import stopwords
 #      (make_index.py의 제목 가중 색인과 함께 사용)
 # ============================================================
 
-FULL_SLOP, FULL_BOOST = 7, 0.25       # 질의어 전체 근접성 윈도우/가중
+FULL_SLOP, FULL_BOOST = 5, 0.1        # 질의어 전체 근접성 윈도우/가중
 DOMAIN_STOP = {'use', 'data', 'model'}   # make_index.py와 동일 (코퍼스 최빈 편재어)
 STOP = set(stopwords.words('english')) | DOMAIN_STOP
 _stemmer = SnowballStemmer('english')
